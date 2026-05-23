@@ -33,7 +33,7 @@ func main() {
 	profile := flag.String("profile", "", "Profile name from ~/.config/pgq/profiles.json")
 	format := flag.String("format", "table", "Output format: table, csv, json")
 	timeout := flag.Duration("timeout", 30*time.Second, "Query timeout")
-	killPort := flag.Bool("kill-port", false, "Kill existing process on the tunnel port before connecting")
+	portConflict := flag.String("if-port-used", "fail", "Action when tunnel port is occupied: fail, kill, reuse")
 	listProfiles := flag.Bool("profiles", false, "List available profiles")
 	flag.Parse()
 
@@ -90,7 +90,7 @@ func main() {
 	var sshCmd *exec.Cmd
 	if *tunnel != "" {
 		var err error
-		sshCmd, err = startTunnel(*tunnel, *killPort)
+		sshCmd, err = startTunnel(*tunnel, *portConflict)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error starting SSH tunnel: %v\n", err)
 			os.Exit(1)
@@ -154,7 +154,7 @@ func profileNames(cfg *Config) string {
 	return strings.Join(names, ", ")
 }
 
-func startTunnel(spec string, killPort bool) (*exec.Cmd, error) {
+func startTunnel(spec string, portConflict string) (*exec.Cmd, error) {
 	parts := strings.Fields(spec)
 	if len(parts) < 2 {
 		return nil, fmt.Errorf("invalid tunnel spec, expected: \"localPort:remoteHost:remotePort sshHost [ssh_flags...]\"")
@@ -165,10 +165,13 @@ func startTunnel(spec string, killPort bool) (*exec.Cmd, error) {
 	localPort := strings.SplitN(localForward, ":", 2)[0]
 
 	if isPortOpen(localPort) {
-		if killPort {
+		switch portConflict {
+		case "reuse":
+			return nil, nil
+		case "kill":
 			killProcessOnPort(localPort)
-		} else {
-			return nil, fmt.Errorf("port %s is already in use; use --kill-port to force", localPort)
+		default:
+			return nil, fmt.Errorf("port %s is already in use (use --if-port-used=kill or --if-port-used=reuse)", localPort)
 		}
 	}
 

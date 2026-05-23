@@ -77,10 +77,12 @@ Connection profiles are stored in `~/.config/pgq/profiles.json`:
 | `--tunnel` | SSH tunnel spec (optional) |
 | `--format` | Output: `table` (default), `csv`, `json` |
 | `--timeout` | Query timeout (default 30s) |
+| `--if-port-used` | Action when tunnel port is occupied: `fail` (default), `kill`, `reuse` |
 | `--profiles` | List available profiles and exit |
 
 ## Guidelines
 
+- If tunnel port is occupied: first try `--if-port-used reuse`, if the query fails — retry with `--if-port-used kill`
 - Use `--profile` when user mentions a known database name
 - Use `--format json` when processing results programmatically
 - Use `--format table` when showing results to the user
