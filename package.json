@@ -1,0 +1,13 @@
+{
+  "name": "@complead/pgq",
+  "version": "0.1.0",
+  "description": "PostgreSQL query tool for pi with SSH tunnel support and named profiles",
+  "keywords": ["pi-package"],
+  "pi": {
+    "skills": ["skills"]
+  },
+  "scripts": {
+    "postinstall": "node scripts/install-binary.js"
+  },
+  "license": "MIT"
+}

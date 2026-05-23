@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Build all platforms
+        run: |
+          targets="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
+          for target in $targets; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            ext=""
+            [ "$GOOS" = "windows" ] && ext=".exe"
+            echo "Building pgq-${GOOS}-${GOARCH}${ext}"
+            GOOS=$GOOS GOARCH=$GOARCH go build -ldflags="-s -w" -o "pgq-${GOOS}-${GOARCH}${ext}" .
+          done
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: pgq-*
+          generate_release_notes: true
