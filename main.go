@@ -95,7 +95,7 @@ func main() {
 			os.Exit(1)
 		}
 		defer func() {
-			if sshCmd.Process != nil {
+			if sshCmd != nil && sshCmd.Process != nil {
 				sshCmd.Process.Kill()
 			}
 		}()
@@ -161,6 +161,12 @@ func startTunnel(spec string) (*exec.Cmd, error) {
 
 	localForward := parts[0]
 	sshHost := parts[1]
+	localPort := strings.SplitN(localForward, ":", 2)[0]
+
+	// If port is already listening, tunnel is already up — reuse it
+	if isPortOpen(localPort) {
+		return nil, nil
+	}
 
 	var sshArgs []string
 	if runtime.GOOS == "windows" {
@@ -177,13 +183,21 @@ func startTunnel(spec string) (*exec.Cmd, error) {
 	}
 
 	// Wait for the tunnel to be ready
-	localPort := strings.SplitN(localForward, ":", 2)[0]
 	if err := waitForPort(localPort, 10*time.Second); err != nil {
 		cmd.Process.Kill()
 		return nil, fmt.Errorf("tunnel did not become ready: %w", err)
 	}
 
 	return cmd, nil
+}
+
+func isPortOpen(port string) bool {
+	conn, err := net.DialTimeout("tcp", "localhost:"+port, 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
 }
 
 func waitForPort(port string, timeout time.Duration) error {
