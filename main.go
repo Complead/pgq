@@ -163,10 +163,8 @@ func startTunnel(spec string) (*exec.Cmd, error) {
 	sshHost := parts[1]
 	localPort := strings.SplitN(localForward, ":", 2)[0]
 
-	// If port is already listening, tunnel is already up — reuse it
-	if isPortOpen(localPort) {
-		return nil, nil
-	}
+	// Kill whatever is occupying the port
+	killProcessOnPort(localPort)
 
 	var sshArgs []string
 	if runtime.GOOS == "windows" {
@@ -189,6 +187,37 @@ func startTunnel(spec string) (*exec.Cmd, error) {
 	}
 
 	return cmd, nil
+}
+
+func killProcessOnPort(port string) {
+	if runtime.GOOS == "windows" {
+		// netstat -ano | findstr :PORT -> get PID -> taskkill
+		out, err := exec.Command("cmd", "/c", fmt.Sprintf("netstat -ano | findstr LISTENING | findstr :%s", port)).Output()
+		if err != nil || len(out) == 0 {
+			return
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 5 {
+				continue
+			}
+			pid := fields[len(fields)-1]
+			if pid != "0" {
+				exec.Command("taskkill", "/F", "/PID", pid).Run()
+			}
+		}
+	} else {
+		// lsof -ti :PORT | xargs kill
+		out, err := exec.Command("lsof", "-ti", ":"+port).Output()
+		if err != nil || len(out) == 0 {
+			return
+		}
+		for _, pid := range strings.Fields(strings.TrimSpace(string(out))) {
+			exec.Command("kill", pid).Run()
+		}
+	}
+	// Give OS time to release the port
+	time.Sleep(300 * time.Millisecond)
 }
 
 func isPortOpen(port string) bool {
